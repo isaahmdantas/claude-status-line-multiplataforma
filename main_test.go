@@ -259,3 +259,32 @@ func TestRunNeverFails(t *testing.T) {
 		}
 	}
 }
+
+// Garante que todo nome em allSegments é tratado por segment() e que os
+// padrões só usam nomes conhecidos.
+func TestAllSegmentsImplemented(t *testing.T) {
+	raw := `{
+	  "version":"2.1.0","model":{"display_name":"Opus"},
+	  "workspace":{"current_dir":"/tmp/x"},
+	  "context_window":{"used_percentage":10,"current_usage":{"cache_read_input_tokens":5}},
+	  "rate_limits":{"five_hour":{"used_percentage":1},"seven_day":{"used_percentage":2}},
+	  "cost":{"total_cost_usd":1,"total_duration_ms":60000,"total_lines_added":1,"total_lines_removed":2}
+	}`
+	r := newRenderer(t, raw, nil)
+	r.cacheLast = t0
+	known := map[string]bool{}
+	for _, name := range allSegments {
+		known[name] = true
+		if name == "git" { // depende de estar dentro de um repositório
+			continue
+		}
+		if r.segment(name) == "" {
+			t.Errorf("segmento %q não produziu saída", name)
+		}
+	}
+	for _, name := range defaultConfig().Segments {
+		if !known[name] {
+			t.Errorf("padrão usa segmento desconhecido %q", name)
+		}
+	}
+}

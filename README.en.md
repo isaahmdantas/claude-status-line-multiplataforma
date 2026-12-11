@@ -1,0 +1,208 @@
+# claude-status-line
+
+A status line for [Claude Code](https://claude.com/claude-code) that runs on **Windows, macOS and Linux**. It is a single executable with no dependencies (no Node, Python or .NET required).
+
+[Versão em português](README.md)
+
+```
+my-project │ ⎇ main │ Opus 5.5 │ ctx 42% │ cache 42.5k expires 3m20s │ 5h 23% resets 2h10m │ 7d 61% resets 3d0h │ $1.23
+```
+
+| Segment | What it shows |
+|---|---|
+| `dir` | Working directory (folder name only, or the full path with `~`) |
+| `git` | Current branch (short hash on detached HEAD); optional `*` when there are changes |
+| `model` | Model in use, colored by family (Opus / Sonnet / Haiku) |
+| `ctx` | % of the context window used — green below 50%, yellow below 80%, red above |
+| `cache` | Tokens in the *prompt cache* and **how long until it expires** |
+| `five_hour` | 5-hour usage limit and time until reset |
+| `seven_day` | Weekly (7-day) usage limit and time until reset |
+| `cost` | Accumulated session cost in USD |
+| `duration` | Session duration |
+| `lines` | Lines added / removed in the session |
+| `version` | Claude Code version |
+
+By default `dir`, `git`, `model`, `ctx`, `cache`, `five_hour`, `seven_day` and `cost` are shown; `duration`, `lines` and `version` are extras you enable in the config. You pick which segments appear and in what order. Segments whose data is not available (for example usage limits, when your plan does not report them) are simply omitted.
+
+## Installation
+
+### 1. Download the binary
+
+From the [Releases](../../releases) page, get the file for your system:
+
+| System | File |
+|---|---|
+| Windows (Intel/AMD) | `claude-status-line_<version>_windows_amd64.zip` |
+| Windows (ARM) | `claude-status-line_<version>_windows_arm64.zip` |
+| macOS Apple Silicon (M1–M4) | `claude-status-line_<version>_darwin_arm64.tar.gz` |
+| macOS Intel | `claude-status-line_<version>_darwin_amd64.tar.gz` |
+| Linux x86_64 | `claude-status-line_<version>_linux_amd64.tar.gz` |
+| Linux ARM64 | `claude-status-line_<version>_linux_arm64.tar.gz` |
+
+Not sure which Mac you have? Run `uname -m`: `arm64` = Apple Silicon, `x86_64` = Intel.
+
+Extract it (`tar -xzf file.tar.gz` on macOS/Linux; right-click → Extract All on Windows).
+
+### 2. Run the built-in installer
+
+**macOS / Linux**
+
+```sh
+./claude-status-line install
+```
+
+> **macOS:** if the file was downloaded with a browser, Gatekeeper may block it ("unidentified developer"). Clear the flag first:
+> ```sh
+> xattr -d com.apple.quarantine ./claude-status-line
+> ```
+
+**Windows (PowerShell)**
+
+```powershell
+.\claude-status-line.exe install
+```
+
+`install`:
+
+1. copies the executable to `~/.claude/claude-status-line/` (on Windows, `%USERPROFILE%\.claude\claude-status-line\`);
+2. adds the `statusLine` key to `~/.claude/settings.json`, **preserving** your other settings;
+3. backs up the original `settings.json` (`settings.json.bak-YYYYMMDD-HHMMSS`).
+
+If a `statusLine` from another tool already exists it **refuses** and tells you; use `install --force` to replace it (the backup is still created).
+
+### 3. Restart Claude Code
+
+Done. To try it without opening Claude Code: `./claude-status-line --demo`.
+
+### Manual installation
+
+If you prefer not to use the installer, put the executable anywhere and add this to `settings.json`:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "/path/to/claude-status-line"
+  }
+}
+```
+
+On Windows use forward slashes (`C:/Users/you/.claude/claude-status-line/claude-status-line.exe`) and quote the path if it contains spaces.
+
+### Build from source
+
+Requires [Go](https://go.dev/dl/) 1.22 or newer.
+
+```sh
+git clone <this-repository-url>
+cd claude-status-line
+go build -o claude-status-line .
+./claude-status-line install
+```
+
+To build packages for every platform: `scripts/build.sh v1.0.0` (output in `dist/`).
+
+### Uninstall
+
+```sh
+claude-status-line uninstall
+```
+
+Removes the `statusLine` entry from `settings.json` (only if it is this tool's), the binary and the cache state file. Your config file is kept.
+
+## Configuration
+
+Everything is optional. To create an example file:
+
+```sh
+claude-status-line init-config
+```
+
+It creates `~/.claude/claude-status-line.json`:
+
+```json
+{
+  "segments": ["dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost"],
+  "separator": " │ ",
+  "language": "en",
+  "cache_ttl_seconds": 300,
+  "dir_style": "base",
+  "git_dirty": false
+}
+```
+
+| Field | Values | Default | Description |
+|---|---|---|---|
+| `segments` | list of names from the table above | see above | Which segments to show and in what order |
+| `separator` | text | `" │ "` | Separator between segments |
+| `language` | `"pt-BR"`, `"en"` | detected from `LC_ALL`/`LANG`; else `en` | Label language (`expires`/`expira`, `resets`/`reseta`) |
+| `color` | `true`, `false` | `true` | ANSI colors. The `NO_COLOR` variable always disables them |
+| `cache_ttl_seconds` | number | `300` | Prompt cache lifetime: `300` (5 min) or `3600` (1 h) |
+| `dir_style` | `"base"`, `"full"` | `"base"` | Folder name only, or the full path (with `~`) |
+| `git_dirty` | `true`, `false` | `false` | Shows `*` when there are changes. Runs `git status` on every refresh (0.8 s limit); leave off in very large repositories |
+
+### Environment variables
+
+| Variable | Effect |
+|---|---|
+| `CLAUDE_STATUS_LINE_CONFIG` | Alternative path to the config file |
+| `CLAUDE_STATUS_LINE_LANG` | Forces the language (`pt-BR` or `en`) |
+| `CLAUDE_CONFIG_DIR` | Claude Code config directory (default `~/.claude`) |
+| `NO_COLOR` | Disables colors |
+
+A compact line, for example:
+
+```json
+{ "segments": ["dir", "git", "model", "ctx", "cost"], "separator": " · " }
+```
+
+## How it works
+
+Claude Code runs the command configured in `statusLine` whenever the UI refreshes, sending a JSON document on **stdin** (model, directory, context usage, cost, limits…). Whatever is printed to **stdout** becomes the status line. This program only reads the JSON, builds the line and prints it. It makes no network calls and **never fails**: on invalid input it prints a minimal line so your session is not disturbed.
+
+To test by hand:
+
+```sh
+echo '{"model":{"display_name":"Opus"},"context_window":{"used_percentage":42}}' | claude-status-line
+```
+
+### The cache countdown
+
+Anthropic's prompt cache expires after a period without use (5 minutes by default). Claude Code does not report that deadline, so the program **infers** it: it stores, per session, how many tokens were cached; when that number changes there was a new API call and the clock restarts. State lives in `~/.claude/claude-status-line-cache-state.json` (entries older than 24 h are discarded).
+
+Two caveats:
+
+- the countdown only updates when Claude Code redraws the status line, so it is not a live timer;
+- after `expired`, the next message rebuilds the cache (costing more tokens), so keep an eye on it if you often leave a session idle.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| The bar does not appear | Restart Claude Code; confirm `statusLine` is in `settings.json`; run the command by hand |
+| Odd characters (`⎇`, `│`) | Use a Unicode-capable font/terminal, or change `separator` in the config |
+| Strange colors or `[38;5;…` codes | Set `"color": false` or `NO_COLOR=1` |
+| `5h` / `7d` missing | Claude Code only sends these when available for your plan |
+| `cache` missing | It only shows after the first response of the session that uses cache |
+| macOS: "cannot be opened" | `xattr -d com.apple.quarantine ./claude-status-line` |
+| `install` says another statusLine exists | Use `install --force` (a backup is created) |
+
+## Development
+
+```sh
+go vet ./...
+go test ./...
+go run . --demo
+```
+
+Tests never touch your real `settings.json` (they use temp directories via `CLAUDE_CONFIG_DIR`). CI runs on Linux, macOS and Windows; pushing a `vX.Y.Z` tag makes GitHub Actions build and publish the binaries on the Releases page:
+
+```sh
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+To add a new segment: implement a `segXxx` method in `render.go`, register its name in `segment()` and in `allSegments` (`config.go`), and document it in the table above.
+
+## License
+
+[MIT](LICENSE)
