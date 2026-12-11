@@ -37,6 +37,10 @@ Uso: configure no settings.json do Claude Code:
   "statusLine": { "type": "command", "command": "/caminho/claude-status-line" }
 
 Opções:
+  install        copia o binário para ~/.claude e registra a statusLine no settings.json
+                 (--force substitui uma statusLine existente de outra ferramenta)
+  uninstall      remove a statusLine e o binário instalado
+  init-config    cria um arquivo de configuração de exemplo (--force sobrescreve)
   --demo      imprime um exemplo com dados fictícios
   --version   mostra a versão
   --help      mostra esta ajuda
@@ -53,6 +57,8 @@ func main() {
 		case "--help", "-h", "help":
 			fmt.Printf(usage, version)
 			return
+		case "install", "uninstall", "init-config":
+			os.Exit(runCommand(os.Args[1], os.Args[2:]))
 		case "--demo", "demo":
 			wd, _ := os.Getwd()
 			now := time.Now()
@@ -101,4 +107,31 @@ func wantsSegment(cfg Config, name string) bool {
 		}
 	}
 	return false
+}
+
+// runCommand executa os subcomandos de instalação e devolve o código de saída.
+func runCommand(cmd string, args []string) int {
+	force := false
+	for _, a := range args {
+		if a == "--force" || a == "-f" {
+			force = true
+		}
+	}
+	var err error
+	switch cmd {
+	case "install":
+		var exe string
+		if exe, err = os.Executable(); err == nil {
+			err = doInstall(exe, force, os.Stdout)
+		}
+	case "uninstall":
+		err = doUninstall(os.Stdout)
+	case "init-config":
+		err = doInitConfig(force, os.Stdout)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "erro:", err)
+		return 1
+	}
+	return 0
 }
