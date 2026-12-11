@@ -1,0 +1,104 @@
+// claude-status-line: status line para o Claude Code, multiplataforma.
+//
+// O Claude Code executa este programa e envia um JSON por stdin; o texto
+// impresso em stdout vira a barra de status. Veja README.md.
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+)
+
+// version é preenchida no build: -ldflags "-X main.version=v1.0.0".
+var version = "dev"
+
+const demoJSON = `{
+  "session_id": "demo",
+  "version": "2.1.0",
+  "model": {"id": "claude-opus-5-5", "display_name": "Opus 5.5"},
+  "workspace": {"current_dir": "%s"},
+  "context_window": {
+    "used_percentage": 42,
+    "current_usage": {"cache_read_input_tokens": 41200, "cache_creation_input_tokens": 1300}
+  },
+  "rate_limits": {
+    "five_hour": {"used_percentage": 23, "resets_at": %d},
+    "seven_day": {"used_percentage": 61, "resets_at": %d}
+  },
+  "cost": {"total_cost_usd": 1.23, "total_duration_ms": 1800000, "total_lines_added": 120, "total_lines_removed": 30}
+}`
+
+const usage = `claude-status-line %s
+
+Uso: configure no settings.json do Claude Code:
+  "statusLine": { "type": "command", "command": "/caminho/claude-status-line" }
+
+Opções:
+  --demo      imprime um exemplo com dados fictícios
+  --version   mostra a versão
+  --help      mostra esta ajuda
+
+Documentação: README.md
+`
+
+func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "--version", "-v", "version":
+			fmt.Println(version)
+			return
+		case "--help", "-h", "help":
+			fmt.Printf(usage, version)
+			return
+		case "--demo", "demo":
+			wd, _ := os.Getwd()
+			now := time.Now()
+			raw := fmt.Sprintf(demoJSON, strings.ReplaceAll(wd, `\`, `\\`),
+				now.Add(2*time.Hour+10*time.Minute).Unix(), now.Add(3*24*time.Hour).Unix())
+			fmt.Println(run([]byte(raw), false))
+			return
+		}
+	}
+	raw, _ := io.ReadAll(os.Stdin)
+	fmt.Println(run(raw, true))
+}
+
+// run monta a linha de status. Nunca falha: entrada inválida resulta em uma
+// linha mínima, para não atrapalhar a sessão do Claude Code.
+func run(raw []byte, persist bool) string {
+	in, _ := parseInput(raw)
+	cfg := loadConfig()
+	now := time.Now()
+
+	r := &renderer{
+		in:    in,
+		cfg:   cfg,
+		now:   now,
+		lbl:   i18n[cfg.lang()],
+		color: cfg.colorEnabled(),
+	}
+
+	if wantsSegment(cfg, "cache") {
+		if tokens := r.cacheTokens(); tokens > 0 {
+			st := loadState()
+			last, changed := touchCache(st, in.SessionID, tokens, now)
+			r.cacheLast = last
+			if changed && persist {
+				saveState(st)
+			}
+		}
+	}
+	return r.render()
+}
+
+func wantsSegment(cfg Config, name string) bool {
+	for _, s := range cfg.Segments {
+		if strings.TrimSpace(s) == name {
+			return true
+		}
+	}
+	return false
+}

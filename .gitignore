@@ -1,0 +1,5 @@
+/dist/
+/claude-status-line
+/claude-status-line.exe
+*.test
+.DS_Store
