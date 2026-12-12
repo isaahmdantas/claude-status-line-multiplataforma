@@ -22,7 +22,8 @@ const demoJSON = `{
   "workspace": {"current_dir": "%s"},
   "context_window": {
     "used_percentage": 42,
-    "current_usage": {"cache_read_input_tokens": 41200, "cache_creation_input_tokens": 1300}
+    "context_window_size": 200000,
+    "current_usage": {"input_tokens": 41000, "cache_read_input_tokens": 41200, "cache_creation_input_tokens": 1300}
   },
   "rate_limits": {
     "five_hour": {"used_percentage": 23, "resets_at": %d},

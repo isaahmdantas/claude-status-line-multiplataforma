@@ -112,7 +112,7 @@ func TestRenderEnglishAndSegmentsOrder(t *testing.T) {
 		c.Segments = []string{"cost", "ctx"}
 		c.Separator = " | "
 	})
-	if got, want := r.render(), "$2.00 | ctx 10%"; got != want {
+	if got, want := r.render(), "$2.00 | ctx 10% █░░░░░"; got != want {
 		t.Errorf("got %q, quer %q", got, want)
 	}
 }
@@ -285,6 +285,43 @@ func TestAllSegmentsImplemented(t *testing.T) {
 	for _, name := range defaultConfig().Segments {
 		if !known[name] {
 			t.Errorf("padrão usa segmento desconhecido %q", name)
+		}
+	}
+}
+
+func TestCtxFullStyle(t *testing.T) {
+	raw := `{"context_window":{"used_percentage":13,"context_window_size":1000000,
+	  "current_usage":{"input_tokens":1000,"cache_read_input_tokens":131000,"cache_creation_input_tokens":800}}}`
+	r := newRenderer(t, raw, func(c *Config) { c.Segments = []string{"ctx"} })
+	if got, want := r.render(), "ctx 13% █░░░░░ 132.8k/1M"; got != want {
+		t.Errorf("got %q, quer %q", got, want)
+	}
+	r.cfg.CtxStyle = "compact"
+	if got, want := r.render(), "ctx 13%"; got != want {
+		t.Errorf("compact: got %q, quer %q", got, want)
+	}
+}
+
+func TestCtxBarAndFallback(t *testing.T) {
+	r := newRenderer(t, `{"context_window":{"used_percentage":100,"context_window_size":200000}}`,
+		func(c *Config) { c.Segments = []string{"ctx"} })
+	// Sem current_usage: estima tokens pela porcentagem; barra cheia.
+	if got, want := r.render(), "ctx 100% ██████ 200k/200k"; got != want {
+		t.Errorf("got %q, quer %q", got, want)
+	}
+	if got := r.ctxBar(150); got != "██████" {
+		t.Errorf("porcentagem acima de 100 deve limitar a barra: %q", got)
+	}
+	if got := r.ctxBar(0); got != "░░░░░░" {
+		t.Errorf("0%% deve ser barra vazia: %q", got)
+	}
+}
+
+func TestFmtSize(t *testing.T) {
+	cases := map[int64]string{1_000_000: "1M", 200_000: "200k", 1_500_000: "1.5M", 500: "500"}
+	for n, want := range cases {
+		if got := fmtSize(n); got != want {
+			t.Errorf("fmtSize(%d) = %q, quer %q", n, got, want)
 		}
 	}
 }

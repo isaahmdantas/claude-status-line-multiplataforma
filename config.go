@@ -21,6 +21,8 @@ type Config struct {
 	CacheTTLSeconds int `json:"cache_ttl_seconds"`
 	// DirStyle: "base" (só o nome da pasta) ou "full" (caminho com ~).
 	DirStyle string `json:"dir_style"`
+	// CtxStyle: "full" (% + barra + tokens usados/janela) ou "compact" (só %).
+	CtxStyle string `json:"ctx_style"`
 	// GitDirty: mostra "*" na branch quando há alterações (executa `git status`).
 	GitDirty bool `json:"git_dirty"`
 }
@@ -37,6 +39,7 @@ func defaultConfig() Config {
 		Separator:       " │ ",
 		CacheTTLSeconds: 300,
 		DirStyle:        "base",
+		CtxStyle:        "full",
 	}
 }
 
@@ -94,6 +97,9 @@ func merge(base, user Config) Config {
 	}
 	if user.DirStyle != "" {
 		base.DirStyle = user.DirStyle
+	}
+	if user.CtxStyle != "" {
+		base.CtxStyle = user.CtxStyle
 	}
 	base.GitDirty = user.GitDirty
 	return base

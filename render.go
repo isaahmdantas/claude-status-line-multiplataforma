@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -171,12 +172,47 @@ func (r *renderer) segModel() string {
 	return r.paint(code, name)
 }
 
+const ctxBarWidth = 6
+
 func (r *renderer) segCtx() string {
 	p := r.in.ContextWindow.UsedPercentage
 	if p == nil {
 		return ""
 	}
-	return r.paint(cGray, r.lbl.ctx+" ") + r.paint(pctColor(*p), fmt.Sprintf("%.0f%%", *p))
+	out := r.paint(cGray, r.lbl.ctx+" ") + r.paint(pctColor(*p), fmt.Sprintf("%.0f%%", *p))
+	if r.cfg.CtxStyle == "compact" {
+		return out
+	}
+	out += " " + r.ctxBar(*p)
+	size := deref(r.in.ContextWindow.ContextWindowSize)
+	if size > 0 {
+		out += " " + r.paint(cGray, fmtTokens(r.ctxUsedTokens(*p, size))+"/"+fmtSize(size))
+	}
+	return out
+}
+
+// ctxBar desenha a barra de progresso do contexto (ex.: "█░░░░░").
+func (r *renderer) ctxBar(pct float64) string {
+	filled := int(math.Round(pct / 100 * ctxBarWidth))
+	if filled < 0 {
+		filled = 0
+	}
+	if filled > ctxBarWidth {
+		filled = ctxBarWidth
+	}
+	return r.paint(pctColor(pct), strings.Repeat("█", filled)) +
+		r.paint(cGray, strings.Repeat("░", ctxBarWidth-filled))
+}
+
+// ctxUsedTokens: tokens ocupando o contexto na última chamada (entrada +
+// cache). Sem esse dado, estima a partir da porcentagem.
+func (r *renderer) ctxUsedTokens(pct float64, size int64) int64 {
+	if u := r.in.ContextWindow.CurrentUsage; u != nil {
+		if n := u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens; n > 0 {
+			return n
+		}
+	}
+	return int64(pct / 100 * float64(size))
 }
 
 // cacheTokens soma leitura + criação de cache da última chamada à API.
@@ -229,9 +265,21 @@ func deref(p *int64) int64 {
 func fmtTokens(n int64) string {
 	switch {
 	case n >= 1_000_000:
-		return fmt.Sprintf("%.1fM", float64(n)/1_000_000)
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1_000_000), ".0") + "M"
 	case n >= 1_000:
-		return fmt.Sprintf("%.1fk", float64(n)/1_000)
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1_000), ".0") + "k"
+	default:
+		return fmt.Sprintf("%d", n)
+	}
+}
+
+// fmtSize formata o tamanho da janela sem casas inúteis: 200000 → "200k", 1000000 → "1M".
+func fmtSize(n int64) string {
+	switch {
+	case n >= 1_000_000:
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1_000_000), ".0") + "M"
+	case n >= 1_000:
+		return strings.TrimSuffix(fmt.Sprintf("%.1f", float64(n)/1_000), ".0") + "k"
 	default:
 		return fmt.Sprintf("%d", n)
 	}

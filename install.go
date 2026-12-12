@@ -21,6 +21,7 @@ const (
   "language": "pt-BR",
   "cache_ttl_seconds": 300,
   "dir_style": "base",
+  "ctx_style": "full",
   "git_dirty": false
 }
 `
