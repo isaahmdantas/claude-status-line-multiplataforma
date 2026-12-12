@@ -127,7 +127,10 @@ func TestUninstall(t *testing.T) {
 }
 
 func TestCommandForQuotesSpaces(t *testing.T) {
-	if got := commandFor(`C:\Users\Maria Silva\.claude\x.exe`); got != `"C:/Users/Maria Silva/.claude/x.exe"` {
+	// Monta o caminho com o separador nativo (no Linux/macOS "\" não é separador).
+	sep := string(filepath.Separator)
+	withSpace := strings.Join([]string{"C:", "Users", "Maria Silva", ".claude", "x.exe"}, sep)
+	if got := commandFor(withSpace); got != `"C:/Users/Maria Silva/.claude/x.exe"` {
 		t.Errorf("got %s", got)
 	}
 	if got := commandFor("/home/u/.claude/x"); got != "/home/u/.claude/x" {
