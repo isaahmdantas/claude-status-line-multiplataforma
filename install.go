@@ -84,6 +84,7 @@ func doInstall(src string, force bool, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "statusLine registrada em %s\nReinicie o Claude Code para ver a barra.\n", settingsPath())
+	fmt.Fprintf(out, "\nPara atualizar depois, rode:\n  %s update\n", dest)
 	return nil
 }
 

@@ -145,6 +145,15 @@ Para gerar os pacotes de todas as plataformas: `scripts/build.sh v1.0.0` (saída
 
 ### Atualizar
 
+> **Dica: o comando não é encontrado?** O instalador coloca o programa em `~/.claude/claude-status-line/`, que não está no `PATH`. Nos exemplos abaixo, use o caminho completo (macOS/Linux: `~/.claude/claude-status-line/claude-status-line`; Windows: `%USERPROFILE%\.claude\claude-status-line\claude-status-line.exe`) ou crie um atalho:
+>
+> ```sh
+> # macOS (zsh)
+> echo "alias claude-status-line='~/.claude/claude-status-line/claude-status-line'" >> ~/.zshrc && source ~/.zshrc
+> # Linux (bash)
+> echo "alias claude-status-line='~/.claude/claude-status-line/claude-status-line'" >> ~/.bashrc && source ~/.bashrc
+> ```
+
 ```sh
 claude-status-line update --check   # só verifica se existe versão nova
 claude-status-line update           # baixa e instala a última versão

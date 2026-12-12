@@ -145,6 +145,15 @@ To build packages for every platform: `scripts/build.sh v1.0.0` (output in `dist
 
 ### Update
 
+> **Tip: command not found?** The installer puts the program in `~/.claude/claude-status-line/`, which is not on your `PATH`. In the examples below, use the full path (macOS/Linux: `~/.claude/claude-status-line/claude-status-line`; Windows: `%USERPROFILE%\.claude\claude-status-line\claude-status-line.exe`) or create an alias:
+>
+> ```sh
+> # macOS (zsh)
+> echo "alias claude-status-line='~/.claude/claude-status-line/claude-status-line'" >> ~/.zshrc && source ~/.zshrc
+> # Linux (bash)
+> echo "alias claude-status-line='~/.claude/claude-status-line/claude-status-line'" >> ~/.bashrc && source ~/.bashrc
+> ```
+
 ```sh
 claude-status-line update --check   # only checks whether a newer version exists
 claude-status-line update           # downloads and installs the latest version
