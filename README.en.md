@@ -94,8 +94,8 @@ On Windows use forward slashes (`C:/Users/you/.claude/claude-status-line/claude-
 Requires [Go](https://go.dev/dl/) 1.22 or newer.
 
 ```sh
-git clone <this-repository-url>
-cd claude-status-line
+git clone https://github.com/isaahmdantas/claude-status-line-multiplataforma.git
+cd claude-status-line-multiplataforma
 go build -o claude-status-line .
 ./claude-status-line install
 ```

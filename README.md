@@ -94,8 +94,8 @@ No Windows use barras normais (`C:/Users/voce/.claude/claude-status-line/claude-
 Requer [Go](https://go.dev/dl/) 1.22 ou superior.
 
 ```sh
-git clone <url-deste-repositorio>
-cd claude-status-line
+git clone https://github.com/isaahmdantas/claude-status-line-multiplataforma.git
+cd claude-status-line-multiplataforma
 go build -o claude-status-line .
 ./claude-status-line install
 ```
