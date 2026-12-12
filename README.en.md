@@ -23,6 +23,7 @@ my-project │ ⎇ main │ Opus 5.5 │ ctx 42% ███░░░ 83.5k/200k �
 | `duration` | Session duration |
 | `lines` | Lines added / removed in the session |
 | `version` | Claude Code version |
+| `width` | Diagnostic: detected terminal width (`↔ 120`). See [Responsive mode](#responsive-mode-adapts-to-the-terminal-size) |
 
 By default `dir`, `git`, `model`, `ctx`, `cache`, `five_hour`, `seven_day`, `cost`, `cost_rate` and `tokens` are shown; `duration`, `lines` and `version` are extras you enable in the config. You pick which segments appear and in what order. Segments whose data is not available (for example usage limits, when your plan does not report them) are simply omitted.
 
@@ -197,6 +198,7 @@ It creates `~/.claude/claude-status-line.json`:
   "cache_ttl_seconds": 300,
   "dir_style": "base",
   "ctx_style": "full",
+  "responsive": true,
   "git_ahead_behind": true,
   "git_dirty": false
 }
@@ -216,12 +218,54 @@ It creates `~/.claude/claude-status-line.json`:
 
 > **Upgraded from an earlier version and have a config file?** The new segments (`cost_rate`, `tokens`) only show if they are in your `segments` list; just add them. Without a config file they show by default.
 
+### Responsive mode (adapts to the terminal size)
+
+The full line is about 160 columns wide. So it is not cut off in smaller terminals, the program detects the terminal width and **adapts the line**, in this order:
+
+1. **reduces details**: drops the tokens from `ctx` (`83.5k/200k`) and `cache`, and the reset time of the limits;
+2. **simplifies `ctx`** to the percentage only;
+3. **drops segments**, from least to most important: `version`, `lines`, `duration`, `tokens`, `cost_rate`, `seven_day`, `five_hour`, `cost`, `cache`, `git`, `dir`, `ctx`. The model is the last to go;
+4. as a last resort, truncates the text with `…`.
+
+Example (same data at different widths):
+
+```
+200 columns: my-project │ Opus 5.5 │ ctx 42% ███░░░ 83.5k/200k │ cache 42.5k expires 4m59s │ 5h 23% resets 2h09m │ 7d 61% resets 2d23h │ $1.23 │ $2.46/h │ ↓ 182k ↑ 41.5k
+110 columns: my-project │ Opus 5.5 │ ctx 42% │ cache expires 5m00s │ 5h 23% │ 7d 61% │ $1.23 │ $2.46/h │ ↓ 182k ↑ 41.5k
+ 70 columns: my-project │ Opus 5.5 │ ctx 42% │ cache expires 5m00s │ $1.23
+ 30 columns: Opus 5.5 │ ctx 42%
+```
+
+When you resize the window, the line adjusts on the next status line refresh.
+
+**How the width is detected.** Claude Code does not report the width to the program, so it queries the terminal directly (`/dev/tty` on macOS/Linux, `CONOUT$` on Windows), falling back to the `COLUMNS` variable. A 6-column margin (`width_margin`) is reserved because Claude Code uses part of the row. If the width cannot be detected, the line is **left unchanged** (previous behavior).
+
+**Check that it works in your terminal:**
+
+```sh
+~/.claude/claude-status-line/claude-status-line --width
+# terminal width: 120 columns (source: controlling terminal)
+```
+
+To confirm detection also works *inside* Claude Code, temporarily add the `"width"` segment to your `segments` list: the bar will show `↔ 120`. If it shows `↔ ?`, the width was not detected there; in that case set `max_width` manually.
+
+Options (all optional, in the JSON config):
+
+| Field | Default | What it does |
+|---|---|---|
+| `responsive` | `true` | `false` turns adaptation off |
+| `max_width` | `0` (detect) | Fixes the maximum width in columns (no margin). Can also be set with the `CLAUDE_STATUS_LINE_WIDTH` variable |
+| `width_margin` | `6` | Columns reserved when using the detected width. Increase it if Claude Code still cuts the line; decrease it to use more space |
+
+To preview the line at another width: `CLAUDE_STATUS_LINE_WIDTH=80 claude-status-line --demo`.
+
 ### Environment variables
 
 | Variable | Effect |
 |---|---|
 | `CLAUDE_STATUS_LINE_CONFIG` | Alternative path to the config file |
 | `CLAUDE_STATUS_LINE_LANG` | Forces the language (`pt-BR` or `en`) |
+| `CLAUDE_STATUS_LINE_WIDTH` | Forces the width in columns (for testing or when detection does not work) |
 | `CLAUDE_CONFIG_DIR` | Claude Code config directory (default `~/.claude`) |
 | `NO_COLOR` | Disables colors |
 
@@ -254,6 +298,7 @@ Two caveats:
 
 | Symptom | What to check |
 |---|---|
+| The line is cut off or wraps in the terminal | See [Responsive mode](#responsive-mode-adapts-to-the-terminal-size): run `--width`, use the `width` segment and tune `width_margin` or `max_width` |
 | The bar does not appear | Restart Claude Code; confirm `statusLine` is in `settings.json`; run the command by hand |
 | Odd characters (`⎇`, `│`) | Use a Unicode-capable font/terminal, or change `separator` in the config |
 | Strange colors or `[38;5;…` codes | Set `"color": false` or `NO_COLOR=1` |
