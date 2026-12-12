@@ -23,6 +23,13 @@ type Config struct {
 	DirStyle string `json:"dir_style"`
 	// CtxStyle: "full" (% + barra + tokens usados/janela) ou "compact" (só %).
 	CtxStyle string `json:"ctx_style"`
+	// Responsive: adapta a linha à largura do terminal (nil = ligado).
+	Responsive *bool `json:"responsive"`
+	// MaxWidth força a largura máxima em colunas (0 = detectar o terminal).
+	MaxWidth int `json:"max_width"`
+	// WidthMargin: colunas reservadas ao detectar o terminal automaticamente
+	// (o Claude Code usa parte da linha). Nil = 6.
+	WidthMargin *int `json:"width_margin"`
 	// GitAheadBehind: mostra ↑N (a enviar) e ↓N (a baixar) ao lado da branch.
 	// Nil = ligado. Executa `git status` (limite de 0,8 s).
 	GitAheadBehind *bool `json:"git_ahead_behind"`
@@ -33,7 +40,7 @@ type Config struct {
 // allSegments lista todos os segmentos conhecidos.
 var allSegments = []string{
 	"dir", "git", "model", "ctx", "cache",
-	"five_hour", "seven_day", "cost", "cost_rate", "tokens", "duration", "lines", "version",
+	"five_hour", "seven_day", "cost", "cost_rate", "tokens", "duration", "lines", "version", "width",
 }
 
 func defaultConfig() Config {
@@ -104,11 +111,31 @@ func merge(base, user Config) Config {
 	if user.CtxStyle != "" {
 		base.CtxStyle = user.CtxStyle
 	}
+	if user.Responsive != nil {
+		base.Responsive = user.Responsive
+	}
+	if user.MaxWidth > 0 {
+		base.MaxWidth = user.MaxWidth
+	}
+	if user.WidthMargin != nil {
+		base.WidthMargin = user.WidthMargin
+	}
 	if user.GitAheadBehind != nil {
 		base.GitAheadBehind = user.GitAheadBehind
 	}
 	base.GitDirty = user.GitDirty
 	return base
+}
+
+// responsive: ligado por padrão.
+func (c Config) responsive() bool { return c.Responsive == nil || *c.Responsive }
+
+// widthMargin: colunas reservadas (padrão 6).
+func (c Config) widthMargin() int {
+	if c.WidthMargin != nil && *c.WidthMargin >= 0 {
+		return *c.WidthMargin
+	}
+	return 6
 }
 
 // aheadBehind: ligado por padrão.

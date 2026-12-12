@@ -22,6 +22,7 @@ const (
   "cache_ttl_seconds": 300,
   "dir_style": "base",
   "ctx_style": "full",
+  "responsive": true,
   "git_ahead_behind": true,
   "git_dirty": false
 }

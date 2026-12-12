@@ -47,6 +47,7 @@ Opções:
   uninstall      remove a statusLine e o binário instalado
   init-config    cria um arquivo de configuração de exemplo (--force sobrescreve)
   --demo      imprime um exemplo com dados fictícios
+  --width     mostra a largura do terminal detectada (diagnóstico do modo responsivo)
   --version   mostra a versão
   --help      mostra esta ajuda
 
@@ -64,6 +65,14 @@ func main() {
 			return
 		case "install", "uninstall", "init-config", "update":
 			os.Exit(runCommand(os.Args[1], os.Args[2:]))
+		case "--width", "width":
+			w := detectWidth(loadConfig())
+			if w.Cols == 0 {
+				fmt.Println("largura do terminal: desconhecida (a linha não será adaptada)")
+			} else {
+				fmt.Printf("largura do terminal: %d colunas (fonte: %s)\n", w.Cols, w.Source)
+			}
+			return
 		case "--demo", "demo":
 			wd, _ := os.Getwd()
 			now := time.Now()
@@ -94,12 +103,14 @@ func run(raw []byte, persist bool) string {
 	cfg := loadConfig()
 	now := time.Now()
 
+	width := detectWidth(cfg)
 	r := &renderer{
 		in:    in,
 		cfg:   cfg,
 		now:   now,
 		lbl:   i18n[cfg.lang()],
 		color: cfg.colorEnabled(),
+		width: width,
 	}
 
 	if wantsSegment(cfg, "cache") {
@@ -112,7 +123,7 @@ func run(raw []byte, persist bool) string {
 			}
 		}
 	}
-	return r.render()
+	return r.renderFit(availableWidth(cfg, width))
 }
 
 func wantsSegment(cfg Config, name string) bool {

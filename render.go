@@ -26,6 +26,12 @@ type renderer struct {
 	now   time.Time
 	lbl   labels
 	color bool
+	// detail: 0 = completo, 1 = sem detalhes secundários, 2 = mínimo (modo responsivo).
+	detail int
+	// hidden: segmentos descartados pelo modo responsivo.
+	hidden map[string]bool
+	// width é a largura detectada (usada pelo segmento "width").
+	width widthInfo
 	// gitStat permite trocar a consulta ao git nos testes (nil = git real).
 	gitStat func(dir string) gitState
 	// cacheLast é o instante da última atividade do cache (zero = desconhecido).
@@ -73,7 +79,11 @@ func pctColor(p float64) int {
 func (r *renderer) render() string {
 	var parts []string
 	for _, name := range r.cfg.Segments {
-		if s := r.segment(strings.TrimSpace(name)); s != "" {
+		name = strings.TrimSpace(name)
+		if r.hidden[name] {
+			continue
+		}
+		if s := r.segment(name); s != "" {
 			parts = append(parts, s)
 		}
 	}
@@ -103,6 +113,8 @@ func (r *renderer) segment(name string) string {
 		if c := r.in.Cost.TotalCostUSD; c != nil {
 			return r.paint(cWhite, fmt.Sprintf("$%.2f", *c))
 		}
+	case "width":
+		return r.segWidth()
 	case "cost_rate":
 		return r.segCostRate()
 	case "tokens":
@@ -231,12 +243,12 @@ func (r *renderer) segCtx() string {
 		return ""
 	}
 	out := r.paint(cGray, r.lbl.ctx+" ") + r.paint(pctColor(*p), fmt.Sprintf("%.0f%%", *p))
-	if r.cfg.CtxStyle == "compact" {
+	if r.cfg.CtxStyle == "compact" || r.detail >= 2 {
 		return out
 	}
 	out += " " + r.ctxBar(*p)
 	size := deref(r.in.ContextWindow.ContextWindowSize)
-	if size > 0 {
+	if size > 0 && r.detail == 0 {
 		out += " " + r.paint(cGray, fmtTokens(r.ctxUsedTokens(*p, size))+"/"+fmtSize(size))
 	}
 	return out
@@ -280,7 +292,10 @@ func (r *renderer) segCache() string {
 	if tokens <= 0 || r.cacheLast.IsZero() {
 		return ""
 	}
-	out := r.paint(cGray, r.lbl.cache+" ") + r.paint(cWhite, fmtTokens(tokens)) + " "
+	out := r.paint(cGray, r.lbl.cache+" ")
+	if r.detail == 0 {
+		out += r.paint(cWhite, fmtTokens(tokens)) + " "
+	}
 	remaining := time.Duration(r.cfg.CacheTTLSeconds)*time.Second - r.now.Sub(r.cacheLast)
 	if remaining <= 0 {
 		return out + r.paintBold(cRed, "⚠ "+r.lbl.expired)
@@ -297,7 +312,7 @@ func (r *renderer) segRate(tag string, w *RateWindow) string {
 		return ""
 	}
 	out := r.paint(cGray, tag+" ") + r.paint(pctColor(*w.UsedPercentage), fmt.Sprintf("%.0f%%", *w.UsedPercentage))
-	if !w.ResetsAt.IsZero() {
+	if !w.ResetsAt.IsZero() && r.detail == 0 {
 		if d := w.ResetsAt.Sub(r.now); d > 0 {
 			out += r.paint(cGray, " "+r.lbl.resets+" "+fmtDuration(d))
 		}
