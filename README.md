@@ -5,7 +5,7 @@ Barra de status para o [Claude Code](https://claude.com/claude-code) que funcion
 [English version](README.en.md)
 
 ```
-meu-projeto │ ⎇ main │ Opus 5.5 │ ctx 42% │ cache 42.5k expira 3m20s │ 5h 23% reseta 2h10m │ 7d 61% reseta 3d0h │ $1.23
+meu-projeto │ ⎇ main │ Opus 5.5 │ ctx 42% ███░░░ 83.5k/200k │ cache 42.5k expira 3m20s │ 5h 23% reseta 2h10m │ 7d 61% reseta 3d0h │ $1.23
 ```
 
 | Segmento | O que mostra |
@@ -13,7 +13,7 @@ meu-projeto │ ⎇ main │ Opus 5.5 │ ctx 42% │ cache 42.5k expira 3m20s �
 | `dir` | Pasta de trabalho (só o nome, ou o caminho completo com `~`) |
 | `git` | Branch atual (hash curto em HEAD destacado); `*` se houver alterações (opcional) |
 | `model` | Modelo em uso, colorido por família (Opus / Sonnet / Haiku) |
-| `ctx` | % da janela de contexto usada — verde até 50%, amarelo até 80%, vermelho acima |
+| `ctx` | % da janela de contexto usada, barra de progresso e tokens usados/janela (ex.: `ctx 13% █░░░░░ 132.8k/1M`). Verde até 50%, amarelo até 80%, vermelho acima |
 | `cache` | Tokens no *prompt cache* e **quanto tempo falta para ele expirar** |
 | `five_hour` | Uso do limite de 5 horas e tempo até o reset |
 | `seven_day` | Uso do limite semanal (7 dias) e tempo até o reset |
@@ -51,10 +51,7 @@ Extraia o arquivo (`tar -xzf arquivo.tar.gz` no macOS/Linux; botão direito → 
 ./claude-status-line install
 ```
 
-> **macOS:** se o arquivo foi baixado pelo navegador, o Gatekeeper pode bloqueá-lo ("desenvolvedor não identificado"). Libere antes de instalar:
-> ```sh
-> xattr -d com.apple.quarantine ./claude-status-line
-> ```
+> **macOS:** se aparecer o aviso *"A Apple não pôde verificar…"*, veja [a solução abaixo](#macos-aviso-a-apple-não-pôde-verificar). Resumo: `xattr -d com.apple.quarantine ./claude-status-line`.
 
 **Windows (PowerShell)**
 
@@ -73,6 +70,50 @@ Se já existir uma `statusLine` de outra ferramenta, ele **recusa** e avisa; use
 ### 3. Reinicie o Claude Code
 
 Pronto. Para testar sem abrir o Claude Code: `./claude-status-line --demo`.
+
+### macOS: aviso "A Apple não pôde verificar…"
+
+Ao abrir ou instalar o binário baixado, o macOS pode mostrar:
+
+> *A Apple não pôde verificar se o item "claude-status-line" está livre de malware capaz de danificar o Mac ou comprometer sua privacidade.*
+
+**Isso é esperado e não indica problema no programa.** O macOS marca todo arquivo baixado pelo navegador como "em quarentena" e só deixa abrir sem aviso o que é assinado e notarizado pela Apple (o que exige uma conta Apple Developer paga). Este projeto é de código aberto, então você pode conferir o código e o `checksums.txt` do release. Escolha **uma** das opções abaixo.
+
+**Opção 1: Terminal (mais rápida)**
+
+Na pasta onde você extraiu o arquivo:
+
+```sh
+xattr -d com.apple.quarantine ./claude-status-line
+./claude-status-line install
+```
+
+Se o aviso persistir (ou o `xattr` reclamar), remova a marca de tudo que foi extraído:
+
+```sh
+xattr -cr .
+```
+
+**Opção 2: Ajustes do Sistema (sem Terminal)**
+
+1. Tente abrir/executar o `claude-status-line` uma vez, para o macOS registrar o bloqueio e fechar o aviso.
+2. Abra **Ajustes do Sistema → Privacidade e Segurança**.
+3. Role até a seção **Segurança**. Você verá a mensagem de que `claude-status-line` foi bloqueado: clique em **Abrir Mesmo Assim** e confirme com sua senha ou Touch ID.
+4. Rode `./claude-status-line install` novamente e confirme se o macOS perguntar.
+
+> Em versões antigas do macOS, o caminho é **Preferências do Sistema → Segurança e Privacidade → Geral → Abrir Mesmo Assim**.
+
+**Opção 3: baixar pelo Terminal (não gera o aviso)**
+
+Arquivos baixados com `curl` não recebem a marca de quarentena. Troque `v1.0.0` pela versão desejada e use `darwin_amd64` se o seu Mac for Intel (`uname -m` mostra `x86_64`):
+
+```sh
+curl -LO https://github.com/isaahmdantas/claude-status-line-multiplataforma/releases/download/v1.0.0/claude-status-line_v1.0.0_darwin_arm64.tar.gz
+tar -xzf claude-status-line_v1.0.0_darwin_arm64.tar.gz
+./claude-status-line install
+```
+
+O `install` já remove a quarentena da cópia que coloca em `~/.claude/claude-status-line/`, então depois de instalado o Claude Code a executa sem aviso. Terminou a instalação? Pode apagar o `.tar.gz` e a pasta extraída: o programa fica em `~/.claude/claude-status-line/`.
 
 ### Instalação manual
 
@@ -127,6 +168,7 @@ Ele cria `~/.claude/claude-status-line.json`:
   "language": "pt-BR",
   "cache_ttl_seconds": 300,
   "dir_style": "base",
+  "ctx_style": "full",
   "git_dirty": false
 }
 ```
@@ -139,6 +181,7 @@ Ele cria `~/.claude/claude-status-line.json`:
 | `color` | `true`, `false` | `true` | Cores ANSI. A variável `NO_COLOR` sempre desativa |
 | `cache_ttl_seconds` | número | `300` | Validade do prompt cache: `300` (5 min) ou `3600` (1 h) |
 | `dir_style` | `"base"`, `"full"` | `"base"` | Só o nome da pasta ou o caminho completo (com `~`) |
+| `ctx_style` | `"full"`, `"compact"` | `"full"` | `full`: porcentagem + barra + tokens (`13% █░░░░░ 132.8k/1M`); `compact`: só a porcentagem |
 | `git_dirty` | `true`, `false` | `false` | Mostra `*` quando há alterações. Executa `git status` a cada atualização (limite de 0,8 s); deixe desligado em repositórios muito grandes |
 
 ### Variáveis de ambiente
@@ -184,7 +227,7 @@ Dois detalhes:
 | Cores estranhas ou códigos `[38;5;…` | Defina `"color": false` ou `NO_COLOR=1` |
 | `5h` / `7d` não aparecem | O Claude Code só envia esses dados quando disponíveis para o seu plano |
 | `cache` não aparece | Só aparece depois da primeira resposta da sessão que use cache |
-| macOS: "não pode ser aberto" | `xattr -d com.apple.quarantine ./claude-status-line` |
+| macOS: "A Apple não pôde verificar…" | Veja [a seção do macOS](#macos-aviso-a-apple-não-pôde-verificar) (3 opções) |
 | `install` diz que já existe outra statusLine | Use `install --force` (cria backup) |
 
 ## Desenvolvimento
