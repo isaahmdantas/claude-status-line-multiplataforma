@@ -23,6 +23,9 @@ type Config struct {
 	DirStyle string `json:"dir_style"`
 	// CtxStyle: "full" (% + barra + tokens usados/janela) ou "compact" (só %).
 	CtxStyle string `json:"ctx_style"`
+	// GitAheadBehind: mostra ↑N (a enviar) e ↓N (a baixar) ao lado da branch.
+	// Nil = ligado. Executa `git status` (limite de 0,8 s).
+	GitAheadBehind *bool `json:"git_ahead_behind"`
 	// GitDirty: mostra "*" na branch quando há alterações (executa `git status`).
 	GitDirty bool `json:"git_dirty"`
 }
@@ -30,12 +33,12 @@ type Config struct {
 // allSegments lista todos os segmentos conhecidos.
 var allSegments = []string{
 	"dir", "git", "model", "ctx", "cache",
-	"five_hour", "seven_day", "cost", "duration", "lines", "version",
+	"five_hour", "seven_day", "cost", "cost_rate", "tokens", "duration", "lines", "version",
 }
 
 func defaultConfig() Config {
 	return Config{
-		Segments:        []string{"dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost"},
+		Segments:        []string{"dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost", "cost_rate", "tokens"},
 		Separator:       " │ ",
 		CacheTTLSeconds: 300,
 		DirStyle:        "base",
@@ -101,9 +104,15 @@ func merge(base, user Config) Config {
 	if user.CtxStyle != "" {
 		base.CtxStyle = user.CtxStyle
 	}
+	if user.GitAheadBehind != nil {
+		base.GitAheadBehind = user.GitAheadBehind
+	}
 	base.GitDirty = user.GitDirty
 	return base
 }
+
+// aheadBehind: ligado por padrão.
+func (c Config) aheadBehind() bool { return c.GitAheadBehind == nil || *c.GitAheadBehind }
 
 // colorEnabled aplica a precedência: NO_COLOR > config > padrão (ligado).
 func (c Config) colorEnabled() bool {

@@ -2,7 +2,9 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -138,7 +140,7 @@ func TestCacheSegment(t *testing.T) {
 		t.Errorf("got %q, quer %q", got, want)
 	}
 	r.cacheLast = t0.Add(-400 * time.Second)
-	if got, want := r.render(), "cache 42.3k expirado"; got != want {
+	if got, want := r.render(), "cache 42.3k ⚠ expirado"; got != want {
 		t.Errorf("got %q, quer %q", got, want)
 	}
 	r.cfg.CacheTTLSeconds = 3600
@@ -266,7 +268,7 @@ func TestAllSegmentsImplemented(t *testing.T) {
 	raw := `{
 	  "version":"2.1.0","model":{"display_name":"Opus"},
 	  "workspace":{"current_dir":"/tmp/x"},
-	  "context_window":{"used_percentage":10,"current_usage":{"cache_read_input_tokens":5}},
+	  "context_window":{"used_percentage":10,"total_input_tokens":1200,"total_output_tokens":300,"current_usage":{"cache_read_input_tokens":5}},
 	  "rate_limits":{"five_hour":{"used_percentage":1},"seven_day":{"used_percentage":2}},
 	  "cost":{"total_cost_usd":1,"total_duration_ms":60000,"total_lines_added":1,"total_lines_removed":2}
 	}`
@@ -323,5 +325,117 @@ func TestFmtSize(t *testing.T) {
 		if got := fmtSize(n); got != want {
 			t.Errorf("fmtSize(%d) = %q, quer %q", n, got, want)
 		}
+	}
+}
+
+func TestCostRate(t *testing.T) {
+	r := newRenderer(t, `{"cost":{"total_cost_usd":3,"total_duration_ms":5400000}}`,
+		func(c *Config) { c.Segments = []string{"cost_rate"} })
+	if got, want := r.render(), "$2.00/h"; got != want { // US$ 3 em 1h30
+		t.Errorf("got %q, quer %q", got, want)
+	}
+	r = newRenderer(t, `{"cost":{"total_cost_usd":3,"total_duration_ms":30000}}`,
+		func(c *Config) { c.Segments = []string{"cost_rate"} })
+	if got := r.segCostRate(); got != "" {
+		t.Errorf("antes de 1 minuto não deve aparecer: %q", got)
+	}
+	r = newRenderer(t, `{"cost":{"total_duration_ms":600000}}`, nil)
+	if got := r.segCostRate(); got != "" {
+		t.Errorf("sem custo não deve aparecer: %q", got)
+	}
+}
+
+func TestTokensSegment(t *testing.T) {
+	r := newRenderer(t, `{"context_window":{"total_input_tokens":1260000,"total_output_tokens":45300}}`,
+		func(c *Config) { c.Segments = []string{"tokens"} })
+	if got, want := r.render(), "↓ 1.3M ↑ 45.3k"; got != want {
+		t.Errorf("got %q, quer %q", got, want)
+	}
+	r = newRenderer(t, `{"context_window":{"total_input_tokens":0}}`, nil)
+	if got := r.segTokens(); got != "" {
+		t.Errorf("zerado não deve aparecer: %q", got)
+	}
+}
+
+func TestCacheExpiredIsBoldRed(t *testing.T) {
+	raw := `{"context_window":{"current_usage":{"cache_read_input_tokens":1000}}}`
+	r := newRenderer(t, raw, func(c *Config) { on := true; c.Color = &on; c.Segments = []string{"cache"} })
+	r.cacheLast = t0.Add(-time.Hour)
+	if got := r.render(); !strings.Contains(got, "\x1b[1;38;5;203m⚠ expirado") {
+		t.Errorf("expirado deveria ser vermelho em negrito: %q", got)
+	}
+}
+
+func TestGitAheadBehindSegment(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o644)
+	raw := `{"workspace":{"current_dir":` + strconv.Quote(dir) + `}}`
+	fake := func(st gitState) func(string) gitState { return func(string) gitState { return st } }
+
+	r := newRenderer(t, raw, func(c *Config) { c.Segments = []string{"git"}; c.GitDirty = true })
+	r.gitStat = fake(gitState{Dirty: true, HasUpstream: true, Ahead: 2, Behind: 1})
+	if got, want := r.render(), "⎇ main* ↑2 ↓1"; got != want {
+		t.Errorf("got %q, quer %q", got, want)
+	}
+	r.gitStat = fake(gitState{HasUpstream: true})
+	if got, want := r.render(), "⎇ main"; got != want {
+		t.Errorf("em dia com o remote: got %q, quer %q", got, want)
+	}
+	r.gitStat = fake(gitState{Ahead: 5}) // sem upstream: ignora ahead/behind
+	if got, want := r.render(), "⎇ main"; got != want {
+		t.Errorf("sem upstream: got %q, quer %q", got, want)
+	}
+	off := false
+	r.cfg.GitAheadBehind = &off
+	r.gitStat = fake(gitState{HasUpstream: true, Ahead: 3})
+	if got, want := r.render(), "⎇ main"; got != want {
+		t.Errorf("git_ahead_behind=false: got %q, quer %q", got, want)
+	}
+}
+
+func TestParseGitStatus(t *testing.T) {
+	out := "# branch.oid abc\n# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n1 .M N... 100644 100644 100644 a b arquivo.go\n"
+	st := parseGitStatus(out)
+	if !st.Dirty || !st.HasUpstream || st.Ahead != 2 || st.Behind != 1 {
+		t.Errorf("parse incorreto: %+v", st)
+	}
+	st = parseGitStatus("# branch.oid abc\n# branch.head main\n")
+	if st.Dirty || st.HasUpstream {
+		t.Errorf("repositório limpo sem upstream: %+v", st)
+	}
+}
+
+// Teste com git de verdade: origem, clone, commit local (ahead) e arquivo alterado.
+func TestGitStatusRealRepo(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git não instalado")
+	}
+	git := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"}, args...)...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Skipf("git %v falhou (%v): %s", args, err, out)
+		}
+	}
+	base := t.TempDir()
+	origin, work := filepath.Join(base, "origin.git"), filepath.Join(base, "work")
+	git(base, "init", "--bare", origin)
+	git(base, "clone", origin, work)
+	os.WriteFile(filepath.Join(work, "a.txt"), []byte("1"), 0o644)
+	git(work, "add", "a.txt")
+	git(work, "commit", "-m", "um")
+	git(work, "push", "-u", "origin", "HEAD:main")
+	git(work, "branch", "--set-upstream-to=origin/main")
+
+	if st := gitStatus(work); !st.HasUpstream || st.Ahead != 0 || st.Behind != 0 || st.Dirty {
+		t.Fatalf("estado inicial deveria estar limpo e em dia: %+v", st)
+	}
+	os.WriteFile(filepath.Join(work, "a.txt"), []byte("2"), 0o644)
+	git(work, "commit", "-am", "dois")
+	os.WriteFile(filepath.Join(work, "a.txt"), []byte("3"), 0o644)
+	if st := gitStatus(work); st.Ahead != 1 || !st.Dirty {
+		t.Errorf("esperava ahead=1 e dirty: %+v", st)
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,12 +65,43 @@ func findGitDir(dir string) string {
 	}
 }
 
-// gitDirty informa se há alterações não commitadas. Usa o git com limite de
-// tempo; em qualquer falha (sem git, timeout) devolve false.
-func gitDirty(dir string) bool {
+// gitState resume o estado do repositório em relação ao remote.
+type gitState struct {
+	Dirty       bool // há alterações em arquivos rastreados
+	HasUpstream bool // a branch tem upstream configurado
+	Ahead       int  // commits locais ainda não enviados
+	Behind      int  // commits do remote ainda não baixados
+}
+
+// gitStatus executa UM `git status` (com limite de tempo) e extrai alterações
+// e ahead/behind. Em qualquer falha (sem git, timeout) devolve o estado vazio.
+func gitStatus(dir string) gitState {
 	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", dir, "status", "--porcelain", "-uno")
+	cmd := exec.CommandContext(ctx, "git", "-C", dir, "status", "--porcelain=v2", "--branch", "-uno")
 	out, err := cmd.Output()
-	return err == nil && len(strings.TrimSpace(string(out))) > 0
+	if err != nil {
+		return gitState{}
+	}
+	return parseGitStatus(string(out))
+}
+
+// parseGitStatus interpreta a saída de `git status --porcelain=v2 --branch`.
+func parseGitStatus(out string) gitState {
+	var st gitState
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimRight(line, "\r")
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "# branch.ab "):
+			var a, b int
+			if _, err := fmt.Sscanf(strings.TrimPrefix(line, "# branch.ab "), "+%d -%d", &a, &b); err == nil {
+				st.HasUpstream, st.Ahead, st.Behind = true, a, b
+			}
+		case strings.HasPrefix(line, "#"):
+		default:
+			st.Dirty = true
+		}
+	}
+	return st
 }

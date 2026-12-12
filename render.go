@@ -26,6 +26,8 @@ type renderer struct {
 	now   time.Time
 	lbl   labels
 	color bool
+	// gitStat permite trocar a consulta ao git nos testes (nil = git real).
+	gitStat func(dir string) gitState
 	// cacheLast é o instante da última atividade do cache (zero = desconhecido).
 	cacheLast time.Time
 }
@@ -47,6 +49,13 @@ func (r *renderer) paint(code int, s string) string {
 		return s
 	}
 	return fmt.Sprintf("\x1b[38;5;%dm%s\x1b[0m", code, s)
+}
+
+func (r *renderer) paintBold(code int, s string) string {
+	if !r.color || s == "" {
+		return s
+	}
+	return fmt.Sprintf("\x1b[1;38;5;%dm%s\x1b[0m", code, s)
 }
 
 // pctColor: verde até 50%, amarelo até 80%, vermelho acima.
@@ -94,6 +103,10 @@ func (r *renderer) segment(name string) string {
 		if c := r.in.Cost.TotalCostUSD; c != nil {
 			return r.paint(cWhite, fmt.Sprintf("$%.2f", *c))
 		}
+	case "cost_rate":
+		return r.segCostRate()
+	case "tokens":
+		return r.segTokens()
 	case "duration":
 		if d := r.in.Cost.TotalDurationMS; d != nil && *d > 0 {
 			return r.paint(cGray, fmtDuration(time.Duration(*d)*time.Millisecond))
@@ -145,10 +158,48 @@ func (r *renderer) segGit() string {
 	if br == "" {
 		return ""
 	}
-	if r.cfg.GitDirty && gitDirty(dir) {
+	var st gitState
+	if r.cfg.GitDirty || r.cfg.aheadBehind() {
+		stat := r.gitStat
+		if stat == nil {
+			stat = gitStatus
+		}
+		st = stat(dir)
+	}
+	if r.cfg.GitDirty && st.Dirty {
 		br += "*"
 	}
-	return r.paint(cPurple, "⎇ "+br)
+	out := r.paint(cPurple, "⎇ "+br)
+	if r.cfg.aheadBehind() && st.HasUpstream {
+		if st.Ahead > 0 {
+			out += " " + r.paint(cGreen, fmt.Sprintf("↑%d", st.Ahead))
+		}
+		if st.Behind > 0 {
+			out += " " + r.paint(cYellow, fmt.Sprintf("↓%d", st.Behind))
+		}
+	}
+	return out
+}
+
+// segCostRate estima o custo por hora com base na duração total da sessão
+// (relógio, incluindo pausas). Só aparece após 1 minuto, para não oscilar.
+func (r *renderer) segCostRate() string {
+	c, d := r.in.Cost.TotalCostUSD, r.in.Cost.TotalDurationMS
+	if c == nil || d == nil || *d < 60_000 {
+		return ""
+	}
+	perHour := *c / (float64(*d) / 3_600_000)
+	return r.paint(cWhite, fmt.Sprintf("$%.2f/h", perHour))
+}
+
+// segTokens mostra o total de tokens de entrada (↓) e saída (↑) da sessão.
+func (r *renderer) segTokens() string {
+	in, out := r.in.ContextWindow.TotalInputTokens, r.in.ContextWindow.TotalOutputTokens
+	if deref(in) == 0 && deref(out) == 0 {
+		return ""
+	}
+	return r.paint(cGray, "↓ ") + r.paint(cWhite, fmtTokens(deref(in))) + " " +
+		r.paint(cGray, "↑ ") + r.paint(cWhite, fmtTokens(deref(out)))
 }
 
 func (r *renderer) segModel() string {
@@ -232,7 +283,7 @@ func (r *renderer) segCache() string {
 	out := r.paint(cGray, r.lbl.cache+" ") + r.paint(cWhite, fmtTokens(tokens)) + " "
 	remaining := time.Duration(r.cfg.CacheTTLSeconds)*time.Second - r.now.Sub(r.cacheLast)
 	if remaining <= 0 {
-		return out + r.paint(cRed, r.lbl.expired)
+		return out + r.paintBold(cRed, "⚠ "+r.lbl.expired)
 	}
 	code := cGreen
 	if remaining < 60*time.Second {

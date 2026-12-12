@@ -16,12 +16,13 @@ import (
 const (
 	appName     = "claude-status-line"
 	exampleConf = `{
-  "segments": ["dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost"],
+  "segments": ["dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost", "cost_rate", "tokens"],
   "separator": " │ ",
   "language": "pt-BR",
   "cache_ttl_seconds": 300,
   "dir_style": "base",
   "ctx_style": "full",
+  "git_ahead_behind": true,
   "git_dirty": false
 }
 `

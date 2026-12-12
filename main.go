@@ -23,6 +23,8 @@ const demoJSON = `{
   "context_window": {
     "used_percentage": 42,
     "context_window_size": 200000,
+    "total_input_tokens": 182000,
+    "total_output_tokens": 41500,
     "current_usage": {"input_tokens": 41000, "cache_read_input_tokens": 41200, "cache_creation_input_tokens": 1300}
   },
   "rate_limits": {
