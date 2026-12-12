@@ -143,6 +143,23 @@ go build -o claude-status-line .
 
 To build packages for every platform: `scripts/build.sh v1.0.0` (output in `dist/`).
 
+### Update
+
+```sh
+claude-status-line update --check   # only checks whether a newer version exists
+claude-status-line update           # downloads and installs the latest version
+```
+
+The command queries the latest release on GitHub, downloads the package for your system, **verifies its SHA-256** against the release's `checksums.txt` and replaces the binary installed in `~/.claude/claude-status-line/`. Your `settings.json` and your config are not touched, and the new version takes effect on the next status line refresh (no need to restart Claude Code). If the checksum verification fails, nothing is changed. Use `update --force` to reinstall the current version.
+
+Details:
+
+- `update` requires the tool to be already installed (`install`);
+- on macOS, the binary downloaded by `update` does not get the quarantine flag, so the Gatekeeper warning does **not** appear;
+- on Windows a `claude-status-line.exe.old` file may be left behind (a running executable cannot be deleted); it is removed on the next update.
+
+> **If you are on v1.0.0:** the `update` command exists from v1.1.0 on. For that transition, update manually once: download the new package from the [Releases](../../releases) page, extract it and run `./claude-status-line install` (it replaces the installed binary and keeps your settings). After that, always use `update`.
+
 ### Uninstall
 
 ```sh
@@ -201,7 +218,7 @@ A compact line, for example:
 
 ## How it works
 
-Claude Code runs the command configured in `statusLine` whenever the UI refreshes, sending a JSON document on **stdin** (model, directory, context usage, cost, limits…). Whatever is printed to **stdout** becomes the status line. This program only reads the JSON, builds the line and prints it. It makes no network calls and **never fails**: on invalid input it prints a minimal line so your session is not disturbed.
+Claude Code runs the command configured in `statusLine` whenever the UI refreshes, sending a JSON document on **stdin** (model, directory, context usage, cost, limits…). Whatever is printed to **stdout** becomes the status line. This program only reads the JSON, builds the line and prints it. The status line itself never uses the network (only the `update` command, when you run it, queries GitHub) and **never fails**: on invalid input it prints a minimal line so your session is not disturbed.
 
 To test by hand:
 

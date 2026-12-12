@@ -143,6 +143,23 @@ go build -o claude-status-line .
 
 Para gerar os pacotes de todas as plataformas: `scripts/build.sh v1.0.0` (saída em `dist/`).
 
+### Atualizar
+
+```sh
+claude-status-line update --check   # só verifica se existe versão nova
+claude-status-line update           # baixa e instala a última versão
+```
+
+O comando consulta o último release no GitHub, baixa o pacote do seu sistema, **confere o SHA-256** com o `checksums.txt` do release e substitui o binário instalado em `~/.claude/claude-status-line/`. Seu `settings.json` e sua configuração não são alterados, e a nova versão passa a valer na próxima atualização da barra (não precisa reiniciar o Claude Code). Se a verificação do checksum falhar, nada é alterado. Use `update --force` para reinstalar a versão atual.
+
+Detalhes:
+
+- o `update` exige que a ferramenta já esteja instalada (`install`);
+- no macOS, o binário baixado pelo `update` não recebe a marca de quarentena, então **não** aparece o aviso do Gatekeeper;
+- no Windows pode sobrar um arquivo `claude-status-line.exe.old` (o executável em uso não pode ser apagado); ele é removido na próxima atualização.
+
+> **Quem está na v1.0.0:** o comando `update` existe a partir da v1.1.0. Nessa transição, atualize manualmente uma única vez: baixe o pacote novo na página de [Releases](../../releases), extraia e rode `./claude-status-line install` (ele substitui o binário instalado e mantém suas configurações). Depois disso, use sempre `update`.
+
 ### Desinstalar
 
 ```sh
@@ -201,7 +218,7 @@ Exemplo de linha enxuta:
 
 ## Como funciona
 
-O Claude Code executa o comando configurado em `statusLine` sempre que a interface é atualizada, enviando um JSON por **stdin** (modelo, pasta, uso de contexto, custo, limites…). O texto impresso em **stdout** vira a barra de status. Este programa só lê o JSON, monta a linha e imprime. Ele não faz chamadas de rede e **nunca falha**: se a entrada for inválida, imprime uma linha mínima para não atrapalhar sua sessão.
+O Claude Code executa o comando configurado em `statusLine` sempre que a interface é atualizada, enviando um JSON por **stdin** (modelo, pasta, uso de contexto, custo, limites…). O texto impresso em **stdout** vira a barra de status. Este programa só lê o JSON, monta a linha e imprime. A barra em si nunca usa a rede (só o comando `update`, quando você o executa, consulta o GitHub) e **nunca falha**: se a entrada for inválida, imprime uma linha mínima para não atrapalhar sua sessão.
 
 Para testar manualmente:
 
