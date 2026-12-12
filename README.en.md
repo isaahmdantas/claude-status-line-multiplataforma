@@ -5,24 +5,26 @@ A status line for [Claude Code](https://claude.com/claude-code) that runs on **W
 [Versão em português](README.md)
 
 ```
-my-project │ ⎇ main │ Opus 5.5 │ ctx 42% ███░░░ 83.5k/200k │ cache 42.5k expires 3m20s │ 5h 23% resets 2h10m │ 7d 61% resets 3d0h │ $1.23
+my-project │ ⎇ main │ Opus 5.5 │ ctx 42% ███░░░ 83.5k/200k │ cache 42.5k expires 3m20s │ 5h 23% resets 2h10m │ 7d 61% resets 3d0h │ $1.23 │ $2.46/h │ ↓ 182k ↑ 41.5k
 ```
 
 | Segment | What it shows |
 |---|---|
 | `dir` | Working directory (folder name only, or the full path with `~`) |
-| `git` | Current branch (short hash on detached HEAD); optional `*` when there are changes |
+| `git` | Current branch (short hash on detached HEAD), `↑N` commits to push and `↓N` to pull from the remote (e.g. `⎇ main ↑2 ↓1`); optional `*` when there are changes |
 | `model` | Model in use, colored by family (Opus / Sonnet / Haiku) |
 | `ctx` | % of the context window used, progress bar and used/total tokens (e.g. `ctx 13% █░░░░░ 132.8k/1M`). Green below 50%, yellow below 80%, red above |
-| `cache` | Tokens in the *prompt cache* and **how long until it expires** |
+| `cache` | Tokens in the *prompt cache* and **how long until it expires**. Turns yellow in the last minute and, once expired, shows in **bold red** (`⚠ expired`): the next message will cost more |
 | `five_hour` | 5-hour usage limit and time until reset |
 | `seven_day` | Weekly (7-day) usage limit and time until reset |
 | `cost` | Accumulated session cost in USD |
+| `cost_rate` | Cost per hour (`$2.46/h`), computed over the total session duration (including pauses); only shown after 1 minute |
+| `tokens` | Input (`↓`) and output (`↑`) tokens accumulated in the session |
 | `duration` | Session duration |
 | `lines` | Lines added / removed in the session |
 | `version` | Claude Code version |
 
-By default `dir`, `git`, `model`, `ctx`, `cache`, `five_hour`, `seven_day` and `cost` are shown; `duration`, `lines` and `version` are extras you enable in the config. You pick which segments appear and in what order. Segments whose data is not available (for example usage limits, when your plan does not report them) are simply omitted.
+By default `dir`, `git`, `model`, `ctx`, `cache`, `five_hour`, `seven_day`, `cost`, `cost_rate` and `tokens` are shown; `duration`, `lines` and `version` are extras you enable in the config. You pick which segments appear and in what order. Segments whose data is not available (for example usage limits, when your plan does not report them) are simply omitted.
 
 ## Installation
 
@@ -189,12 +191,13 @@ It creates `~/.claude/claude-status-line.json`:
 
 ```json
 {
-  "segments": ["dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost"],
+  "segments": ["dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost", "cost_rate", "tokens"],
   "separator": " │ ",
   "language": "en",
   "cache_ttl_seconds": 300,
   "dir_style": "base",
   "ctx_style": "full",
+  "git_ahead_behind": true,
   "git_dirty": false
 }
 ```
@@ -208,7 +211,10 @@ It creates `~/.claude/claude-status-line.json`:
 | `cache_ttl_seconds` | number | `300` | Prompt cache lifetime: `300` (5 min) or `3600` (1 h) |
 | `dir_style` | `"base"`, `"full"` | `"base"` | Folder name only, or the full path (with `~`) |
 | `ctx_style` | `"full"`, `"compact"` | `"full"` | `full`: percentage + bar + tokens (`13% █░░░░░ 132.8k/1M`); `compact`: percentage only |
+| `git_ahead_behind` | `true`, `false` | `true` | Shows `↑N`/`↓N` next to the branch (only if it has an upstream). Runs `git status` on every refresh (0.8 s limit); turn off in very large repositories |
 | `git_dirty` | `true`, `false` | `false` | Shows `*` when there are changes. Runs `git status` on every refresh (0.8 s limit); leave off in very large repositories |
+
+> **Upgraded from an earlier version and have a config file?** The new segments (`cost_rate`, `tokens`) only show if they are in your `segments` list; just add them. Without a config file they show by default.
 
 ### Environment variables
 
@@ -242,7 +248,7 @@ Anthropic's prompt cache expires after a period without use (5 minutes by defaul
 Two caveats:
 
 - the countdown only updates when Claude Code redraws the status line, so it is not a live timer;
-- after `expired`, the next message rebuilds the cache (costing more tokens), so keep an eye on it if you often leave a session idle.
+- after `⚠ expired`, the next message rebuilds the cache (costing more tokens), so keep an eye on it if you often leave a session idle.
 
 ## Troubleshooting
 

@@ -5,24 +5,26 @@ Barra de status para o [Claude Code](https://claude.com/claude-code) que funcion
 [English version](README.en.md)
 
 ```
-meu-projeto │ ⎇ main │ Opus 5.5 │ ctx 42% ███░░░ 83.5k/200k │ cache 42.5k expira 3m20s │ 5h 23% reseta 2h10m │ 7d 61% reseta 3d0h │ $1.23
+meu-projeto │ ⎇ main │ Opus 5.5 │ ctx 42% ███░░░ 83.5k/200k │ cache 42.5k expira 3m20s │ 5h 23% reseta 2h10m │ 7d 61% reseta 3d0h │ $1.23 │ $2.46/h │ ↓ 182k ↑ 41.5k
 ```
 
 | Segmento | O que mostra |
 |---|---|
 | `dir` | Pasta de trabalho (só o nome, ou o caminho completo com `~`) |
-| `git` | Branch atual (hash curto em HEAD destacado); `*` se houver alterações (opcional) |
+| `git` | Branch atual (hash curto em HEAD destacado), `↑N` commits a enviar e `↓N` a baixar do remote (ex.: `⎇ main ↑2 ↓1`); `*` se houver alterações (opcional) |
 | `model` | Modelo em uso, colorido por família (Opus / Sonnet / Haiku) |
 | `ctx` | % da janela de contexto usada, barra de progresso e tokens usados/janela (ex.: `ctx 13% █░░░░░ 132.8k/1M`). Verde até 50%, amarelo até 80%, vermelho acima |
-| `cache` | Tokens no *prompt cache* e **quanto tempo falta para ele expirar** |
+| `cache` | Tokens no *prompt cache* e **quanto tempo falta para ele expirar**. Fica amarelo no último minuto e, ao expirar, aparece em **vermelho e negrito** (`⚠ expirado`): a próxima mensagem vai custar mais |
 | `five_hour` | Uso do limite de 5 horas e tempo até o reset |
 | `seven_day` | Uso do limite semanal (7 dias) e tempo até o reset |
 | `cost` | Custo acumulado da sessão em USD |
+| `cost_rate` | Custo por hora (`$2.46/h`), calculado sobre a duração total da sessão (inclui pausas); só aparece depois de 1 minuto |
+| `tokens` | Tokens de entrada (`↓`) e saída (`↑`) acumulados na sessão |
 | `duration` | Duração da sessão |
 | `lines` | Linhas adicionadas / removidas na sessão |
 | `version` | Versão do Claude Code |
 
-Por padrão aparecem `dir`, `git`, `model`, `ctx`, `cache`, `five_hour`, `seven_day` e `cost`; `duration`, `lines` e `version` são extras que você ativa na configuração. Você escolhe quais segmentos aparecem e em que ordem. Segmentos cujo dado não existe (por exemplo limites de uso, quando o seu plano não os informa) simplesmente não aparecem.
+Por padrão aparecem `dir`, `git`, `model`, `ctx`, `cache`, `five_hour`, `seven_day`, `cost`, `cost_rate` e `tokens`; `duration`, `lines` e `version` são extras que você ativa na configuração. Você escolhe quais segmentos aparecem e em que ordem. Segmentos cujo dado não existe (por exemplo limites de uso, quando o seu plano não os informa) simplesmente não aparecem.
 
 ## Instalação
 
@@ -189,12 +191,13 @@ Ele cria `~/.claude/claude-status-line.json`:
 
 ```json
 {
-  "segments": ["dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost"],
+  "segments": ["dir", "git", "model", "ctx", "cache", "five_hour", "seven_day", "cost", "cost_rate", "tokens"],
   "separator": " │ ",
   "language": "pt-BR",
   "cache_ttl_seconds": 300,
   "dir_style": "base",
   "ctx_style": "full",
+  "git_ahead_behind": true,
   "git_dirty": false
 }
 ```
@@ -208,7 +211,10 @@ Ele cria `~/.claude/claude-status-line.json`:
 | `cache_ttl_seconds` | número | `300` | Validade do prompt cache: `300` (5 min) ou `3600` (1 h) |
 | `dir_style` | `"base"`, `"full"` | `"base"` | Só o nome da pasta ou o caminho completo (com `~`) |
 | `ctx_style` | `"full"`, `"compact"` | `"full"` | `full`: porcentagem + barra + tokens (`13% █░░░░░ 132.8k/1M`); `compact`: só a porcentagem |
+| `git_ahead_behind` | `true`, `false` | `true` | Mostra `↑N`/`↓N` ao lado da branch (só se ela tiver upstream). Executa `git status` a cada atualização (limite de 0,8 s); desligue em repositórios muito grandes |
 | `git_dirty` | `true`, `false` | `false` | Mostra `*` quando há alterações. Executa `git status` a cada atualização (limite de 0,8 s); deixe desligado em repositórios muito grandes |
+
+> **Atualizou de uma versão anterior e tem um arquivo de configuração?** Os segmentos novos (`cost_rate`, `tokens`) só aparecem se estiverem na sua lista `segments`; basta acrescentá-los. Sem arquivo de configuração, eles já aparecem por padrão.
 
 ### Variáveis de ambiente
 
@@ -242,7 +248,7 @@ O prompt cache da Anthropic expira se ficar um tempo sem uso (5 minutos por padr
 Dois detalhes:
 
 - o contador só atualiza quando o Claude Code redesenha a barra, então ele não é um cronômetro ao vivo;
-- depois de `expirado`, a próxima mensagem reconstrói o cache (e custa mais tokens), por isso vale ficar de olho se você costuma deixar a sessão parada.
+- depois de `⚠ expirado`, a próxima mensagem reconstrói o cache (e custa mais tokens), por isso vale ficar de olho se você costuma deixar a sessão parada.
 
 ## Solução de problemas
 
