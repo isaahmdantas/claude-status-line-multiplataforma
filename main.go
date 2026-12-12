@@ -40,6 +40,8 @@ Uso: configure no settings.json do Claude Code:
 Opções:
   install        copia o binário para ~/.claude e registra a statusLine no settings.json
                  (--force substitui uma statusLine existente de outra ferramenta)
+  update         atualiza o binário instalado para o último release do GitHub
+                 (--check só verifica; --force reinstala mesmo na versão mais recente)
   uninstall      remove a statusLine e o binário instalado
   init-config    cria um arquivo de configuração de exemplo (--force sobrescreve)
   --demo      imprime um exemplo com dados fictícios
@@ -58,7 +60,7 @@ func main() {
 		case "--help", "-h", "help":
 			fmt.Printf(usage, version)
 			return
-		case "install", "uninstall", "init-config":
+		case "install", "uninstall", "init-config", "update":
 			os.Exit(runCommand(os.Args[1], os.Args[2:]))
 		case "--demo", "demo":
 			wd, _ := os.Getwd()
@@ -68,6 +70,16 @@ func main() {
 			fmt.Println(run([]byte(raw), false))
 			return
 		}
+	}
+	if len(os.Args) > 1 { // argumento desconhecido: provavelmente um comando digitado errado
+		fmt.Fprintf(os.Stderr, "comando desconhecido: %q\n\n", os.Args[1])
+		fmt.Fprintf(os.Stderr, usage, version)
+		os.Exit(2)
+	}
+	if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+		// Rodado direto num terminal (sem JSON no stdin): mostra a ajuda em vez de travar.
+		fmt.Printf(usage, version)
+		return
 	}
 	raw, _ := io.ReadAll(os.Stdin)
 	fmt.Println(run(raw, true))
@@ -112,10 +124,13 @@ func wantsSegment(cfg Config, name string) bool {
 
 // runCommand executa os subcomandos de instalação e devolve o código de saída.
 func runCommand(cmd string, args []string) int {
-	force := false
+	force, check := false, false
 	for _, a := range args {
-		if a == "--force" || a == "-f" {
+		switch a {
+		case "--force", "-f":
 			force = true
+		case "--check":
+			check = true
 		}
 	}
 	var err error
@@ -125,6 +140,8 @@ func runCommand(cmd string, args []string) int {
 		if exe, err = os.Executable(); err == nil {
 			err = doInstall(exe, force, os.Stdout)
 		}
+	case "update":
+		err = doUpdate(installedVersion(), check, force, os.Stdout)
 	case "uninstall":
 		err = doUninstall(os.Stdout)
 	case "init-config":
